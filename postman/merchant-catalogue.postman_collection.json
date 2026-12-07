@@ -1,0 +1,154 @@
+{
+  "info": {
+    "name": "Merchant Catalogue API",
+    "description": "Local checks for the multi-merchant catalogue.\n\nStart the app with `docker compose up --build`, then import this collection.\n\nMerchant A (Acme Retail): merchant-a-demo-key-001\nMerchant B (Beta Supplies): merchant-b-demo-key-002\n\nA owns SKU-TEA-001 and SKU-COF-001. B owns SKU-BLT-100. The same SKU string can exist for both merchants; each key only sees its own rows.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000" },
+    { "key": "merchantAKey", "value": "merchant-a-demo-key-001" },
+    { "key": "merchantBKey", "value": "merchant-b-demo-key-002" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "List products — Merchant A",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-Api-Key", "value": "{{merchantAKey}}" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/products?page=1&limit=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "products"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "limit", "value": "20" }
+          ]
+        },
+        "description": "Expect Earl Grey Tea (totalStock 50) and Arabica Coffee (totalStock 25). No Beta Supplies products."
+      }
+    },
+    {
+      "name": "List products — Merchant B",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-Api-Key", "value": "{{merchantBKey}}" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/products?page=1&limit=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "products"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "limit", "value": "20" }
+          ]
+        },
+        "description": "Expect only Steel Bolts Pack (SKU-BLT-100, totalStock 500)."
+      }
+    },
+    {
+      "name": "List products — page size 1",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-Api-Key", "value": "{{merchantAKey}}" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/products?page=1&limit=1",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "products"],
+          "query": [
+            { "key": "page", "value": "1" },
+            { "key": "limit", "value": "1" }
+          ]
+        },
+        "description": "Expect one item and pagination.total = 2, pages = 2."
+      }
+    },
+    {
+      "name": "List products — missing API key",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/products",
+        "description": "Expect 401."
+      }
+    },
+    {
+      "name": "List products — invalid API key",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "X-Api-Key", "value": "not-a-real-key" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/api/products",
+        "description": "Expect 401."
+      }
+    },
+    {
+      "name": "Update own stock — Merchant A / SKU-TEA-001",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "X-Api-Key", "value": "{{merchantAKey}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"warehouseCode\": \"DXB-01\",\n  \"quantity\": 42\n}"
+        },
+        "url": "{{baseUrl}}/api/products/SKU-TEA-001/stock",
+        "description": "Sets DXB-01 to 42. AUH-01 stays 10, so totalStock becomes 52."
+      }
+    },
+    {
+      "name": "Isolation — Merchant B cannot change Merchant A tea",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "X-Api-Key", "value": "{{merchantBKey}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"warehouseCode\": \"DXB-01\",\n  \"quantity\": 1\n}"
+        },
+        "url": "{{baseUrl}}/api/products/SKU-TEA-001/stock",
+        "description": "SKU-TEA-001 belongs to Merchant A. Expect 404. Merchant A stock is unchanged."
+      }
+    },
+    {
+      "name": "Update own stock — Merchant B / SKU-BLT-100",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "X-Api-Key", "value": "{{merchantBKey}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"warehouseCode\": \"DXB-02\",\n  \"quantity\": 480\n}"
+        },
+        "url": "{{baseUrl}}/api/products/SKU-BLT-100/stock",
+        "description": "Expect 200 and quantity 480 for warehouse DXB-02."
+      }
+    }
+  ]
+}
